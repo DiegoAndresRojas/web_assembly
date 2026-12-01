@@ -212,6 +212,12 @@ Comprobación manual:
   - Un nodo que recibe dos o más ensamblajes los une: cada uno es un sub-ensamblaje, hijo del conjunto.
   - Por cada hijo se escribe T (hijo → padre, en metros), con las poses de las etapas siguientes ya compuestas, y se escribe la secuencia.
   - De cada pieza se escriben su archivo, `scale_to_meters` (escala del nodo × unidad del mundo) y su color.
+- **Color como clase o como variable:**
+  - Una pieza con color asignado lo conserva (color fijo).
+  - Opción del diálogo, activa por defecto: un mismo archivo en colores distintos da una clase por color (`roda_000000`, `roda_0000ff`), que comparten el archivo. Desactivada: una sola clase por archivo, con color variable si sus piezas difieren.
+  - Una pieza con el color por defecto tiene color variable: sale con el color por defecto y `color_variable: true`, para que el modelo no use el color como característica (puede cambiar a cualquier color en el futuro).
+  - El diálogo muestra cada clase con su color, fijo o variable. Al importar, una clase variable vuelve al color por defecto.
+  - Pendiente en el Lab 15: leer `color_variable` (hoy lo ignora) y variar el color de esas piezas al generar datos sintéticos.
 - **Lo que el tablero no dice** lo pide el diálogo, y queda guardado en `project.hierarchy` (esquema 22):
   - la unidad del mundo, que se propone a partir de la escala común de las piezas;
   - el nombre de cada ensamblaje;

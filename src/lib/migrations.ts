@@ -416,6 +416,7 @@ export function normalizeHierarchy(raw: unknown): HierarchyExport | null {
     unit: unit > 0 ? unit : 1,
     assemblies: stringMap(h.assemblies),
     children: stringMap(h.children),
+    splitColors: h.splitColors !== false,
   }
 }
 

@@ -35,6 +35,13 @@ The hierarchy comes from the board:
 - A node that takes in two or more assemblies joins them as sub-assemblies.
 
 - Pieces made from the same file are numbered in the order they go in: `roda_1`, `roda_2`, …
+- A piece given a color keeps it. With **A file in different colors is a
+  different class for each color** on (the default), `roda` in black and in
+  blue goes out as two parts, `roda_000000` and `roda_0000ff`, sharing the file.
+  Off, it is one part whose color is variable.
+- A piece left in the default color has a **variable color**: it goes out in
+  the default color with `color_variable: true`, so the model must not use
+  color to recognise it.
 
 The dialog asks for the world unit and the names. It keeps these answers in
 the project.

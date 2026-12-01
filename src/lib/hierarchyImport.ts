@@ -30,7 +30,10 @@ export interface ImportedHierarchy {
 type Doc = {
   world_unit_m?: unknown
   project?: unknown
-  parts: Record<string, { path?: unknown; scale_to_meters?: unknown; color?: unknown }>
+  parts: Record<
+    string,
+    { path?: unknown; scale_to_meters?: unknown; color?: unknown; color_variable?: unknown }
+  >
   assemblies: Record<
     string,
     {
@@ -94,18 +97,26 @@ export function projectFromHierarchy(
   const missing: string[] = []
   const notes: string[] = []
 
+  // one mesh per file: parts that differ only in color share theirs
   const meshes: Array<Record<string, unknown>> = []
   const meshOf: Record<string, string> = {}
+  const meshOfPath: Record<string, string> = {}
   for (const [name, part] of Object.entries(doc.parts)) {
     const path = typeof part.path === 'string' ? part.path : ''
-    const ext = (path.match(/\.([^./\\]+)$/)?.[1] ?? 'stl').toLowerCase()
     const file = files[path] ?? null
     if (!file) missing.push(name)
+    if (path && meshOfPath[path]) {
+      meshOf[name] = meshOfPath[path]
+      continue
+    }
+    const ext = (path.match(/\.([^./\\]+)$/)?.[1] ?? 'stl').toLowerCase()
+    const leaf = path.replaceAll('\\', '/').split('/').pop()
     const id = uid()
     meshOf[name] = id
+    if (path) meshOfPath[path] = id
     meshes.push({
       id,
-      name: `${name}.${ext}`,
+      name: leaf || `${name}.${ext}`,
       ext,
       hash: file?.hash ?? null,
       bytes: file?.bytes ?? 0,
@@ -133,7 +144,7 @@ export function projectFromHierarchy(
   const nodes: Array<Record<string, unknown>> = []
   const edges: Array<Record<string, unknown>> = []
   const stages: Record<string, { kind: 'assembly'; members: unknown[] }> = {}
-  const settings: HierarchyExport = { unit, assemblies: {}, children: {} }
+  const settings: HierarchyExport = { unit, assemblies: {}, children: {}, splitColors: true }
   const endOf: Record<string, string> = {}
   let rowY = 0
   for (const name of order) {
@@ -194,7 +205,8 @@ export function projectFromHierarchy(
             x,
             y: rowY + NODE_W / 2 + 40 + MESH_H / 2 + below * PIECE_DY,
             scale: (toMeters > 0 ? toMeters : 1) / unit,
-            color: toHex(part.color),
+            // a variable color is the default one on the board
+            color: part.color_variable === true ? null : toHex(part.color),
           })
           below++
         } else {

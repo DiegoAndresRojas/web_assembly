@@ -13,6 +13,11 @@
 // the world's unit, the assemblies' names and the pieces' names. Pieces
 // made from the same file are numbered in the order they go in (roda_1,
 // roda_2, …), so a product with more of them names them all alike.
+//
+// Color: a piece given a color keeps it, and pieces of one file in
+// different colors can be different parts (roda_ff0000, roda_0000ff). A
+// piece left in the default color has a variable color: it goes out in the
+// default one, marked `color_variable`, so the model does not learn it.
 import * as THREE from 'three'
 
 import { DEFAULT_MESH_COLOR } from './constants'
@@ -177,7 +182,7 @@ export function guessUnit(project: Project): number {
 }
 
 export function defaultHierarchy(project: Project): HierarchyExport {
-  return { unit: guessUnit(project), assemblies: {}, children: {} }
+  return { unit: guessUnit(project), assemblies: {}, children: {}, splitColors: true }
 }
 
 // ---------- the hierarchy ----------
@@ -208,8 +213,14 @@ export interface HierarchyAssembly {
 export interface HierarchyPart {
   name: string
   meshId: string
-  /** Where its file goes, next to assembly.json. */
+  /** Where its file goes, next to assembly.json (shared by the parts of
+   *  one file in different colors). */
   path: string
+  /** Its color, `#rrggbb`; the default one when it is variable. */
+  color: string
+  /** Its pieces have no color of their own, or more than one: the model
+   *  may not take color as a feature of it. */
+  variable: boolean
 }
 
 export interface Hierarchy {
@@ -259,9 +270,10 @@ export function buildHierarchy(project: Project, settings: HierarchyExport): Hie
     if (chain) chains.set(id, chain)
   }
 
-  // the pieces: one per file, with that file's scale and color
-  const parts = new Map<string, HierarchyPart & { scale: number; color: number[] }>()
-  const partOfNode = new Map<string, string>()
+  // the pieces: a part per file, or per file and color (splitColors). A
+  // piece in the default color has no color of its own: its part's color
+  // is variable, and the model may not take it as a feature
+  const uses = new Map<string, Array<{ input: string; color: string | null; scale: number }>>()
   for (const chain of chains.values()) {
     for (const step of chain) {
       for (const input of step.added) {
@@ -272,28 +284,49 @@ export function buildHierarchy(project: Project, settings: HierarchyExport): Hie
           problems.push(`A piece in ${describe(project, step.nodeId)} has no file.`)
           continue
         }
-        const name = partNameOf(mesh.name)
-        const part = {
-          name,
-          meshId: mesh.id,
-          path: `meshes/${name}.${mesh.ext.toLowerCase()}`,
-          scale: node.scale * settings.unit,
-          color: hexToRgb(node.color),
-        }
-        const known = parts.get(name)
-        if (known && known.meshId !== mesh.id) {
-          problems.push(`Two different files are called ${name}: rename one in the library.`)
-        } else if (
-          known &&
-          (Math.abs(known.scale - part.scale) > 1e-12 || known.color.join() !== part.color.join())
-        ) {
-          problems.push(
-            `${mesh.name} is used with different colors or scales: the pipeline takes one of each per file.`,
-          )
-        }
-        parts.set(name, known ?? part)
-        partOfNode.set(input, name)
+        const color = node.color ? node.color.toLowerCase() : null
+        uses.set(mesh.id, [
+          ...(uses.get(mesh.id) ?? []),
+          { input, color, scale: node.scale * settings.unit },
+        ])
       }
+    }
+  }
+  const parts = new Map<string, HierarchyPart & { scale: number }>()
+  const partOfNode = new Map<string, string>()
+  for (const [meshId, used] of uses) {
+    const mesh = project.meshes.find((m) => m.id === meshId)!
+    const base = partNameOf(mesh.name)
+    const path = `meshes/${base}.${mesh.ext.toLowerCase()}`
+    const fixed = new Set(used.map((u) => u.color).filter(Boolean))
+    const anyDefault = used.some((u) => !u.color)
+    const classOf = (color: string | null) => (settings.splitColors ? (color ?? 'variable') : 'all')
+    const classes = [...new Set(used.map((u) => classOf(u.color)))]
+    for (const cls of classes) {
+      const mine = used.filter((u) => classOf(u.color) === cls)
+      const variable = cls === 'variable' || (cls === 'all' && (anyDefault || fixed.size > 1))
+      const color = variable ? null : mine[0].color
+      const name = classes.length > 1 && color ? `${base}_${color.slice(1)}` : base
+      const known = parts.get(name)
+      if (known && known.meshId !== meshId) {
+        problems.push(`Two different files are called ${name}: rename one in the library.`)
+        continue
+      }
+      const scales = new Set(mine.map((u) => u.scale.toPrecision(12)))
+      if (scales.size > 1) {
+        problems.push(
+          `${mesh.name} is used at different scales${color ? ` in ${color}` : ''}: a part takes one scale.`,
+        )
+      }
+      parts.set(name, {
+        name,
+        meshId,
+        path,
+        scale: mine[0].scale,
+        color: color ?? DEFAULT_MESH_COLOR,
+        variable,
+      })
+      for (const u of mine) partOfNode.set(u.input, name)
     }
   }
 
@@ -386,7 +419,10 @@ export function buildHierarchy(project: Project, settings: HierarchyExport): Hie
     docParts[part.name] = {
       path: part.path,
       scale_to_meters: part.scale,
-      color: part.color,
+      color: hexToRgb(part.color),
+      // (not read by the pipeline yet: the color may change, so it is not
+      // a feature of the part)
+      color_variable: part.variable,
       keypoints: null,
     }
   }
@@ -403,7 +439,13 @@ export function buildHierarchy(project: Project, settings: HierarchyExport): Hie
   })
   return {
     assemblies,
-    parts: [...parts.values()].map(({ name, meshId, path }) => ({ name, meshId, path })),
+    parts: [...parts.values()].map(({ name, meshId, path, color, variable }) => ({
+      name,
+      meshId,
+      path,
+      color,
+      variable,
+    })),
     document,
     problems,
   }

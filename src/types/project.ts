@@ -258,6 +258,11 @@ export interface HierarchyExport {
    *  `<chain-end node id>/<piece node id>`. Not set: its file's name,
    *  numbered in the order they go in when the file is used more than once. */
   children: Record<string, string>
+  /** Pieces of one file in different colors are different classes (a
+   *  part each). Off: one part per file, its color variable when its
+   *  pieces differ. Either way a piece left in the default color has a
+   *  variable color: the model may not take color as a feature of it. */
+  splitColors: boolean
 }
 
 export interface Project {

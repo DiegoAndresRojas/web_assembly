@@ -29,7 +29,7 @@ describe('hierarchy', () => {
 
   it('guesses the unit from the pieces’ common scale', () => {
     expect(guessUnit(truck())).toBeCloseTo(0.01)
-    expect(settings()).toEqual({ unit: 0.01, assemblies: {}, children: {} })
+    expect(settings()).toEqual({ unit: 0.01, assemblies: {}, children: {}, splitColors: true })
   })
 
   it('writes the pieces once each, in meters, with their color', () => {
@@ -41,6 +41,7 @@ describe('hierarchy', () => {
       path: 'meshes/roda.stl',
       scale_to_meters: 1,
       color: [0, 0, 0],
+      color_variable: false,
       keypoints: null,
     })
     expect(doc.parts.chassis.color).toEqual([1, 0, 0])
@@ -156,7 +157,7 @@ describe('hierarchy', () => {
   it('keeps the export settings through a save', () => {
     expect(normalizeHierarchy(null)).toBeNull()
     expect(normalizeHierarchy({ unit: -1, forward: '+Y', assemblies: { a: ' x ', b: 3 } })).toEqual(
-      { unit: 1, assemblies: { a: 'x' }, children: {} },
+      { unit: 1, assemblies: { a: 'x' }, children: {}, splitColors: true },
     )
     const saved = normalizeProject({ ...truck(), hierarchy: settings({ unit: 0.001 }) })!
     expect(saved.hierarchy?.unit).toBe(0.001)
@@ -172,6 +173,60 @@ describe('hierarchy', () => {
     const names = h.assemblies.flatMap((a) => a.stageNames)
     expect(new Set(names).size).toBe(names.length)
     expect(names).toContain('cab_1_2')
+  })
+
+  describe('colors', () => {
+    const paint = (colors: Record<string, string | null>) => {
+      const project = truck()
+      for (const [id, color] of Object.entries(colors)) {
+        project.board.nodes.find((n) => n.id === id)!.color = color
+      }
+      return project
+    }
+    const partsOf = (project = truck(), over: Partial<HierarchyExport> = {}) => {
+      const h = buildHierarchy(project, settings(over))
+      expect(h.problems).toEqual([])
+      return { h, parts: (h.document as unknown as Doc).parts as Record<string, any> }
+    }
+
+    it('makes a class of each color a file comes in', () => {
+      const { h, parts } = partsOf(paint({ w3: '#0000FF', w4: '#0000ff' }))
+      expect(
+        Object.keys(parts)
+          .filter((p) => p.startsWith('roda'))
+          .sort(),
+      ).toEqual(['roda_000000', 'roda_0000ff'])
+      expect(parts.roda_0000ff).toMatchObject({ color: [0, 0, 1], color_variable: false })
+      // both classes are one file
+      expect(parts.roda_000000.path).toBe(parts.roda_0000ff.path)
+      const truckAsm = h.assemblies.find((a) => a.name === 'truck')!
+      expect(truckAsm.children.filter((c) => c.ref === 'roda_0000ff').map((c) => c.id)).toEqual([
+        'roda_0000ff_1',
+        'roda_0000ff_2',
+      ])
+    })
+
+    it('keeps one part per file when asked, its color variable if its pieces differ', () => {
+      const { parts } = partsOf(paint({ w3: '#0000ff' }), { splitColors: false })
+      expect(Object.keys(parts).filter((p) => p.startsWith('roda'))).toEqual(['roda'])
+      expect(parts.roda).toMatchObject({
+        color_variable: true,
+        color: [0.603922, 0.592157, 0.670588],
+      })
+    })
+
+    it('leaves the color of a piece in the default color variable', () => {
+      const { parts } = partsOf(paint({ w1: null, w2: null, w3: null, w4: null }))
+      expect(parts.roda).toMatchObject({
+        color_variable: true,
+        color: [0.603922, 0.592157, 0.670588],
+      })
+      expect(parts.chassis.color_variable).toBe(false)
+      // a default-colored piece beside colored ones of its file is a class of its own
+      const mixed = partsOf(paint({ w1: null })).parts
+      expect(mixed.roda).toMatchObject({ color_variable: true })
+      expect(mixed.roda_000000).toMatchObject({ color_variable: false, color: [0, 0, 0] })
+    })
   })
 
   it('makes names the pipeline takes', () => {

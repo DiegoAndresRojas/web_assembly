@@ -6,8 +6,7 @@ import { isHierarchy, projectFromHierarchy, type StoredFiles } from './hierarchy
 import { normalizeProject } from './migrations'
 
 /** The truck exported, with every mesh file "stored". */
-function exported() {
-  const project = truck()
+function exported(project = truck()) {
   const settings = { ...defaultHierarchy(project), assemblies: { truck: 'a3_camion' } }
   const h = buildHierarchy(project, settings)
   const files: StoredFiles = {}
@@ -18,6 +17,24 @@ function exported() {
 const strip = (doc: Record<string, unknown>) => ({ ...doc, project: undefined })
 
 describe('hierarchy import', () => {
+  it('brings back classes by color and variable colors', () => {
+    const project = truck()
+    const color = (id: string, c: string | null) =>
+      (project.board.nodes.find((n) => n.id === id)!.color = c)
+    color('w1', null)
+    color('w3', '#0000ff')
+    const { doc, files } = exported(project)
+    const imported = normalizeProject(projectFromHierarchy(doc, files, 'file').project)!
+    // one mesh for the three classes of wheel
+    expect(imported.meshes.filter((m) => m.name === 'roda.stl')).toHaveLength(1)
+    const wheels = imported.board.nodes.filter(
+      (n) => n.meshId === imported.meshes.find((m) => m.name === 'roda.stl')!.id,
+    )
+    expect(wheels.map((n) => n.color).sort()).toEqual(['#000000', '#000000', '#0000ff', null])
+    const again = buildHierarchy(imported, imported.hierarchy!)
+    expect((again.document as Record<string, unknown>).parts).toEqual(doc.parts)
+  })
+
   it('knows a hierarchy when it sees one', () => {
     expect(isHierarchy(exported().doc)).toBe(true)
     expect(isHierarchy({ format: 'meshstudio-project' })).toBe(false)

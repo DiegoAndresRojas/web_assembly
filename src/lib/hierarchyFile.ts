@@ -40,7 +40,11 @@ export async function packHierarchy(
       }),
     },
   ]
+  const written = new Set<string>()
   for (const part of hierarchy.parts) {
+    // (parts that differ only in color share one file)
+    if (written.has(part.path)) continue
+    written.add(part.path)
     const mesh = project.meshes.find((m) => m.id === part.meshId)!
     let data: ArrayBuffer
     try {

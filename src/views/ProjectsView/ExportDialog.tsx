@@ -178,6 +178,71 @@ export function ExportDialog({ project, onClose }: { project: Project; onClose: 
             Pieces made from the same file are numbered in the order they go in (roda_1, roda_2, …).
           </p>
 
+          <label
+            style={{
+              display: 'flex',
+              gap: 'var(--space-2)',
+              alignItems: 'flex-start',
+              marginTop: 'var(--space-3)',
+              cursor: 'pointer',
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={draft.splitColors}
+              onChange={(e) => setDraft({ ...draft, splitColors: e.target.checked })}
+              style={{ marginTop: 3 }}
+            />
+            <span>
+              <span style={{ color: 'var(--color-neutral-200)' }}>
+                A file in different colors is a different class for each color
+              </span>
+              <span className="text-muted" style={{ display: 'block', fontSize: 11 }}>
+                roda in black and in blue go out as roda_000000 and roda_0000ff. Off: one roda, its
+                color variable. A piece left in the default color always has a variable color: the
+                model will not use color to recognise it.
+              </span>
+            </span>
+          </label>
+          {hierarchy.parts.length > 0 && (
+            <div
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                gap: 'var(--space-1) var(--space-3)',
+                marginTop: 'var(--space-2)',
+                fontSize: 11,
+              }}
+            >
+              {hierarchy.parts.map((part) => (
+                <span
+                  key={part.name}
+                  title={
+                    part.variable
+                      ? 'Variable color: may change, not a feature of the piece'
+                      : `Fixed color ${part.color}: part of what the piece is`
+                  }
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                >
+                  <span
+                    aria-hidden
+                    style={{
+                      width: 10,
+                      height: 10,
+                      borderRadius: 2,
+                      background: part.variable
+                        ? 'conic-gradient(#e5484d, #f5d90a, #46a758, #0090ff, #8e4ec6, #e5484d)'
+                        : part.color,
+                      border: '1px solid var(--color-divider)',
+                    }}
+                  />
+                  <span style={{ color: 'var(--color-neutral-200)' }}>{part.name}</span>
+                  <span className="text-muted">{part.variable ? 'variable' : 'fixed'}</span>
+                </span>
+              ))}
+            </div>
+          )}
+
           {hierarchy.assemblies.map((asm) => (
             <section
               key={asm.nodeId}
