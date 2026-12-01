@@ -6,7 +6,6 @@ import { reconcileProject } from './stageInputs'
 import { clamp, num, uid } from './utils'
 import { DEFAULT_FRAME_FORMAT, isFrameFormat } from './videoFormat'
 import type {
-  AxisDir,
   Board,
   BoardEdge,
   BoardFrame,
@@ -62,7 +61,7 @@ import type {
 // 20: a frame may hold the order its animations play in (order).
 // 21: stages have a text for whoever watches them (note).
 // 22: projects keep how they are exported as an assembly hierarchy for the
-//     training pipeline (hierarchy: unit, axes, names).
+//     training pipeline (hierarchy: unit, names).
 // zustand's persist only calls `migrate` when the stored version differs,
 // so any change normalizeProject() must apply to old saves needs a bump.
 export const CURRENT_VERSION = 22
@@ -400,8 +399,6 @@ export function normalizeProject(raw: unknown): Project | null {
   return project
 }
 
-const AXIS_DIRS: AxisDir[] = ['+X', '-X', '+Y', '-Y', '+Z', '-Z']
-
 function stringMap(raw: unknown): Record<string, string> {
   const out: Record<string, string> = {}
   if (!raw || typeof raw !== 'object') return out
@@ -414,17 +411,9 @@ function stringMap(raw: unknown): Record<string, string> {
 export function normalizeHierarchy(raw: unknown): HierarchyExport | null {
   if (!raw || typeof raw !== 'object') return null
   const h = raw as Record<string, unknown>
-  const axis = (v: unknown, fallback: AxisDir) =>
-    AXIS_DIRS.includes(v as AxisDir) ? (v as AxisDir) : fallback
   const unit = num(h.unit, 1)
-  let forward = axis(h.forward, '-X')
-  let up = axis(h.up, '+Y')
-  // (the two must not lie on the same axis)
-  if (forward[1] === up[1]) [forward, up] = ['-X', '+Y']
   return {
     unit: unit > 0 ? unit : 1,
-    forward,
-    up,
     assemblies: stringMap(h.assemblies),
     children: stringMap(h.children),
   }

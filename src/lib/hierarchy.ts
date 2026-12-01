@@ -11,12 +11,13 @@
 //
 // What the board alone cannot say comes from the author (HierarchyExport):
 // the world's unit, the assemblies' names and the pieces' names. Pieces
-// made from the same file are told apart by where they stand.
+// made from the same file are numbered in the order they go in (roda_1,
+// roda_2, …), so a product with more of them names them all alike.
 import * as THREE from 'three'
 
 import { DEFAULT_MESH_COLOR } from './constants'
 import { poseMatrix } from './rigid'
-import type { AxisDir, BoardNode, HierarchyExport, Project, Vec3 } from '@/types/project'
+import type { BoardNode, HierarchyExport, Project } from '@/types/project'
 
 export const HIERARCHY_FORMAT_VERSION = 1
 
@@ -36,16 +37,6 @@ export function slug(text: string): string {
 /** A file name without its extension, as a name. */
 export function partNameOf(fileName: string): string {
   return slug(fileName.replace(/\.[^.]+$/, ''))
-}
-
-const AXES: Record<string, THREE.Vector3> = {
-  X: new THREE.Vector3(1, 0, 0),
-  Y: new THREE.Vector3(0, 1, 0),
-  Z: new THREE.Vector3(0, 0, 1),
-}
-
-function axisVector(dir: AxisDir): THREE.Vector3 {
-  return AXES[dir[1]].clone().multiplyScalar(dir[0] === '-' ? -1 : 1)
 }
 
 const nodeOf = (project: Project, id: string): BoardNode | undefined =>
@@ -186,37 +177,7 @@ export function guessUnit(project: Project): number {
 }
 
 export function defaultHierarchy(project: Project): HierarchyExport {
-  return { unit: guessUnit(project), forward: '-X', up: '+Y', assemblies: {}, children: {} }
-}
-
-/** Suffixes for pieces made from the same file, by where they stand
- *  (`along`: towards the front; `aside`: towards the left). */
-export function placeSuffixes(at: Record<string, { along: number; aside: number }>) {
-  const ids = Object.keys(at)
-  const out: Record<string, string> = {}
-  const byFront = [...ids].sort((a, b) => at[b].along - at[a].along)
-  if (ids.length === 2) {
-    const [a, b] = ids
-    if (Math.abs(at[a].aside - at[b].aside) >= Math.abs(at[a].along - at[b].along)) {
-      const [left, right] = [...ids].sort((p, q) => at[q].aside - at[p].aside)
-      return { [left]: 'L', [right]: 'R' }
-    }
-    return { [byFront[0]]: 'F', [byFront[1]]: 'B' }
-  }
-  if (ids.length === 4) {
-    for (const [prefix, pair] of [
-      ['F', byFront.slice(0, 2)],
-      ['R', byFront.slice(2)],
-    ] as const) {
-      const [left, right] = [...pair].sort((p, q) => at[q].aside - at[p].aside)
-      out[left] = prefix + 'L'
-      out[right] = prefix + 'R'
-    }
-    return out
-  }
-  const order = [...ids].sort((a, b) => at[b].along - at[a].along || at[b].aside - at[a].aside)
-  order.forEach((id, n) => (out[id] = String(n + 1)))
-  return out
+  return { unit: guessUnit(project), assemblies: {}, children: {} }
 }
 
 // ---------- the hierarchy ----------
@@ -260,10 +221,6 @@ export interface Hierarchy {
   problems: string[]
 }
 
-/** Each piece's bounding-box center, in its file's units, by mesh id —
- *  only needed to tell apart pieces made from the same file. */
-export type MeshCenters = Record<string, Vec3>
-
 /** Row-major 4×4, translation in meters. */
 function toMeters(m: THREE.Matrix4, unit: number): number[][] {
   const e = m.elements // column-major
@@ -277,11 +234,7 @@ function hexToRgb(hex: string | null): number[] {
   return [1, 3, 5].map((i) => Math.round((parseInt(value.slice(i, i + 2), 16) / 255) * 1e6) / 1e6)
 }
 
-export function buildHierarchy(
-  project: Project,
-  settings: HierarchyExport,
-  centers: MeshCenters = {},
-): Hierarchy {
+export function buildHierarchy(project: Project, settings: HierarchyExport): Hierarchy {
   const problems: string[] = []
   if (!(settings.unit > 0)) problems.push('The world unit must be more than 0 meters.')
   const wholeIds = wholeAssemblies(project)
@@ -344,34 +297,6 @@ export function buildHierarchy(
     }
   }
 
-  // where each piece stands, in its product's frame, to tell apart the
-  // ones made from the same file
-  const forward = axisVector(settings.forward)
-  const up = axisVector(settings.up)
-  const left = up.clone().cross(forward)
-  const placeOf = new Map<string, THREE.Vector3>()
-  const place = (endId: string, root: THREE.Matrix4, path: Set<string>) => {
-    if (path.has(endId)) return
-    for (const step of chains.get(endId) ?? []) {
-      for (const input of step.added) {
-        const m = root.clone().multiply(childMatrix(project, step, input))
-        if (whole.has(input)) place(input, m, new Set(path).add(endId))
-        else {
-          const node = nodeOf(project, input)!
-          const c = centers[node.meshId ?? ''] ?? { x: 0, y: 0, z: 0 }
-          placeOf.set(
-            input,
-            new THREE.Vector3(c.x, c.y, c.z).multiplyScalar(node.scale).applyMatrix4(m),
-          )
-        }
-      }
-    }
-  }
-  const tops = wholeIds.filter(
-    (id) => !project.board.edges.some((e) => e.from === id && isAssembly(project, e.to)),
-  )
-  for (const id of tops) place(id, new THREE.Matrix4(), new Set())
-
   const assemblies: HierarchyAssembly[] = []
   const stageTaken = new Set<string>()
   const document: Record<string, unknown> = {}
@@ -382,20 +307,13 @@ export function buildHierarchy(
     const added = chain.flatMap((s) => s.added).filter((i) => refOf(i) !== undefined)
     const byRef = new Map<string, string[]>()
     for (const input of added) byRef.set(refOf(input), [...(byRef.get(refOf(input)) ?? []), input])
+    // a file used once is its piece's name; one used more often, numbered
+    // in the order its pieces go in
     const proposedIds: Record<string, string> = {}
     for (const [ref, inputs] of byRef) {
-      if (inputs.length === 1) {
-        proposedIds[inputs[0]] = ref
-        continue
-      }
-      const at: Record<string, { along: number; aside: number }> = {}
-      for (const input of inputs) {
-        const p = placeOf.get(input) ?? new THREE.Vector3()
-        at[input] = { along: p.dot(forward), aside: p.dot(left) }
-      }
-      for (const [input, suffix] of Object.entries(placeSuffixes(at))) {
-        proposedIds[input] = `${ref}_${suffix}`
-      }
+      inputs.forEach(
+        (input, n) => (proposedIds[input] = inputs.length > 1 ? `${ref}_${n + 1}` : ref),
+      )
     }
     const children: HierarchyChild[] = added.map((input) => {
       const key = `${endId}/${input}`

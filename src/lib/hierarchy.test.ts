@@ -1,13 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  buildHierarchy,
-  defaultHierarchy,
-  guessUnit,
-  placeSuffixes,
-  slug,
-  wholeAssemblies,
-} from './hierarchy'
+import { buildHierarchy, defaultHierarchy, guessUnit, slug, wholeAssemblies } from './hierarchy'
 import { normalizeHierarchy, normalizeProject } from './migrations'
 import type { HierarchyExport, Project } from '@/types/project'
 
@@ -28,7 +21,7 @@ const member = (nodeId: string, pose = at(0), visible = true) => ({
  *    bed1 (bed)                                       = the bed assembly
  *    truck (cab, bed, wheel×2)                        = the truck
  *
- *  Forward is -X: the front wheels have the smaller x; left is +Z. */
+ *  Pieces of the same file are numbered in the order they go in. */
 function truck(over: { stages?: Record<string, unknown>; edges?: unknown[] } = {}): Project {
   const piece = (id: string, meshId: string, color = '#ff0000') => ({
     id,
@@ -126,7 +119,7 @@ describe('hierarchy', () => {
 
   it('guesses the unit from the pieces’ common scale', () => {
     expect(guessUnit(truck())).toBeCloseTo(0.01)
-    expect(settings()).toMatchObject({ forward: '-X', up: '+Y' })
+    expect(settings()).toEqual({ unit: 0.01, assemblies: {}, children: {} })
   })
 
   it('writes the pieces once each, in meters, with their color', () => {
@@ -149,9 +142,9 @@ describe('hierarchy', () => {
     expect(Object.keys(doc.assemblies).sort()).toEqual(['bed_assembly', 'cab', 'truck'])
     const cab = doc.assemblies.cab
     expect(cab.stage_names).toEqual(['cab_1', 'cab'])
-    expect(cab.sequence).toEqual([['chassis', 'roda_L', 'roda_R'], ['roof_top']])
+    expect(cab.sequence).toEqual([['chassis', 'roda_1', 'roda_2'], ['roof_top']])
     const truckAsm = doc.assemblies.truck
-    expect(truckAsm.sequence).toEqual([['cab', 'bed_assembly', 'roda_R', 'roda_L']])
+    expect(truckAsm.sequence).toEqual([['cab', 'bed_assembly', 'roda_1', 'roda_2']])
     expect(truckAsm.children.map((c) => c.ref)).toEqual(['cab', 'bed_assembly', 'roda', 'roda'])
   })
 
@@ -160,8 +153,8 @@ describe('hierarchy', () => {
     const T = (asm: string, id: string) => doc.assemblies[asm].children.find((c) => c.id === id)!.T
     // a piece of the first stage moves with the cab as later stages place it
     expect(T('cab', 'chassis')[1][3]).toBeCloseTo(0.02)
-    expect(T('cab', 'roda_L')[0][3]).toBeCloseTo(-0.1)
-    expect(T('cab', 'roda_L')[2][3]).toBeCloseTo(0.05)
+    expect(T('cab', 'roda_1')[0][3]).toBeCloseTo(-0.1)
+    expect(T('cab', 'roda_1')[2][3]).toBeCloseTo(0.05)
     // the piece added last is where its own stage put it
     expect(T('cab', 'roof_top')[1][3]).toBeCloseTo(0.1)
     // a sub-assembly, turned 90° about Y
@@ -172,31 +165,31 @@ describe('hierarchy', () => {
     expect(bed[3]).toEqual([0, 0, 0, 1])
   })
 
-  it('tells repeated pieces apart by where they stand', () => {
-    const four = placeSuffixes({
-      a: { along: 1, aside: 1 },
-      b: { along: 1, aside: -1 },
-      c: { along: -1, aside: 1 },
-      d: { along: -1, aside: -1 },
+  it('numbers repeated pieces in the order they go in, across stages', () => {
+    // a third wheel comes in at the cab's second stage; the truck keeps one
+    const project = truck({
+      edges: [
+        { id: 'e1', from: 'chassis', to: 'cab1' },
+        { id: 'e2', from: 'w1', to: 'cab1' },
+        { id: 'e3', from: 'w2', to: 'cab1' },
+        { id: 'e4', from: 'cab1', to: 'cab2' },
+        { id: 'e5', from: 'roof', to: 'cab2' },
+        { id: 'e5b', from: 'w3', to: 'cab2' },
+        { id: 'e6', from: 'bed', to: 'bed1' },
+        { id: 'e7', from: 'cab2', to: 'truck' },
+        { id: 'e8', from: 'bed1', to: 'truck' },
+        { id: 'e10', from: 'w4', to: 'truck' },
+      ],
     })
-    expect(four).toEqual({ a: 'FL', b: 'FR', c: 'RL', d: 'RR' })
-    expect(placeSuffixes({ a: { along: 2, aside: 0 }, b: { along: -2, aside: 0 } })).toEqual({
-      a: 'F',
-      b: 'B',
-    })
-    expect(
-      Object.values(
-        placeSuffixes({
-          a: { along: 3, aside: 0 },
-          b: { along: 2, aside: 0 },
-          c: { along: 1, aside: 0 },
-        }),
-      ),
-    ).toEqual(['1', '2', '3'])
-    // with forward +X, left and right swap
-    const doc = buildHierarchy(truck(), settings({ forward: '+X' })).document as unknown as Doc
-    expect(doc.assemblies.truck.sequence).toEqual([['cab', 'bed_assembly', 'roda_L', 'roda_R']])
-    expect(doc.assemblies.cab.children.find((c) => c.id === 'roda_R')!.T[2][3]).toBeCloseTo(0.05)
+    const h = buildHierarchy(project, settings())
+    expect(h.problems).toEqual([])
+    const doc = h.document as unknown as Doc
+    expect(doc.assemblies.cab.sequence).toEqual([
+      ['chassis', 'roda_1', 'roda_2'],
+      ['roof_top', 'roda_3'],
+    ])
+    // a file used once in an assembly keeps its plain name
+    expect(doc.assemblies.truck.sequence).toEqual([['cab', 'bed_assembly', 'roda']])
   })
 
   it('uses the names the author gave', () => {
@@ -217,14 +210,14 @@ describe('hierarchy', () => {
     const truckAsm = h.assemblies.find((a) => a.nodeId === 'truck')!
     expect(truckAsm.children.find((c) => c.nodeId === 'w3')).toMatchObject({
       id: 'roda_RR',
-      proposed: 'roda_R',
+      proposed: 'roda_1',
     })
   })
 
   it('says what keeps it from being exported', () => {
     const bad = (s: Partial<HierarchyExport>) => buildHierarchy(truck(), settings(s)).problems
-    expect(bad({ children: { 'truck/w3': 'roda_L' } })).toEqual([
-      'Assembly truck: two of its pieces are called roda_L.',
+    expect(bad({ children: { 'truck/w3': 'roda_2' } })).toEqual([
+      'Assembly truck: two of its pieces are called roda_2.',
     ])
     expect(bad({ assemblies: { cab2: 'bed_assembly' } })).toEqual([
       'Two assemblies are called bed_assembly.',
@@ -252,9 +245,9 @@ describe('hierarchy', () => {
 
   it('keeps the export settings through a save', () => {
     expect(normalizeHierarchy(null)).toBeNull()
-    expect(
-      normalizeHierarchy({ unit: -1, forward: '+Y', up: '+Y', assemblies: { a: ' x ', b: 3 } }),
-    ).toEqual({ unit: 1, forward: '-X', up: '+Y', assemblies: { a: 'x' }, children: {} })
+    expect(normalizeHierarchy({ unit: -1, forward: '+Y', assemblies: { a: ' x ', b: 3 } })).toEqual(
+      { unit: 1, assemblies: { a: 'x' }, children: {} },
+    )
     const saved = normalizeProject({ ...truck(), hierarchy: settings({ unit: 0.001 }) })!
     expect(saved.hierarchy?.unit).toBe(0.001)
     expect(truck().hierarchy).toBeNull()

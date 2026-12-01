@@ -1,13 +1,11 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 
 import { Button } from '@/components/Button'
 import { Dialog } from '@/components/Dialog'
-import { buildHierarchy, defaultHierarchy, type MeshCenters } from '@/lib/hierarchy'
-import { meshCenters } from '@/lib/three/hierarchyFile'
+import { buildHierarchy, defaultHierarchy } from '@/lib/hierarchy'
 import { useStore } from '@/store'
-import type { AxisDir, HierarchyExport, Project } from '@/types/project'
+import type { HierarchyExport, Project } from '@/types/project'
 
-const AXES: AxisDir[] = ['+X', '-X', '+Y', '-Y', '+Z', '-Z']
 const UNITS: Array<[number, string]> = [
   [0.001, 'Millimeters'],
   [0.01, 'Centimeters'],
@@ -50,8 +48,8 @@ function NameInput({
 
 /** Exports a project the way the training pipeline reads it: the
  *  assembly hierarchy (assembly.json) and the meshes of its pieces. Asks
- *  what the board alone cannot say — the world's unit, which way the
- *  product faces, the names — and keeps the answers in the project. */
+ *  what the board alone cannot say — the world's unit and the names —
+ *  and keeps the answers in the project. */
 export function HierarchyDialog({ project, onClose }: { project: Project; onClose: () => void }) {
   const setSettings = useStore((s) => s.setHierarchySettings)
   const exportHierarchy = useStore((s) => s.exportHierarchy)
@@ -60,22 +58,7 @@ export function HierarchyDialog({ project, onClose }: { project: Project; onClos
   const [draft, setDraft] = useState<HierarchyExport>(
     () => project.hierarchy ?? defaultHierarchy(project),
   )
-  const [centers, setCenters] = useState<MeshCenters | null>(null)
-
-  // (the library does not change by renaming: the files are read once)
-  const meshes = project.meshes
-  useEffect(() => {
-    let live = true
-    void meshCenters(meshes).then((c) => live && setCenters(c))
-    return () => {
-      live = false
-    }
-  }, [meshes])
-
-  const hierarchy = useMemo(
-    () => buildHierarchy(project, draft, centers ?? {}),
-    [project, draft, centers],
-  )
+  const hierarchy = useMemo(() => buildHierarchy(project, draft), [project, draft])
   const units = UNITS.some(([u]) => u === draft.unit)
     ? UNITS
     : [...UNITS, [draft.unit, `1 unit = ${draft.unit} m`] as [number, string]]
@@ -112,7 +95,7 @@ export function HierarchyDialog({ project, onClose }: { project: Project; onClos
           </Button>
           <Button
             variant="primary"
-            disabled={!!hierarchy.problems.length || !centers || !!working}
+            disabled={!!hierarchy.problems.length || !!working}
             onClick={() => void doExport()}
           >
             Export
@@ -125,44 +108,23 @@ export function HierarchyDialog({ project, onClose }: { project: Project; onClos
         pipeline: each chain of assemblies is one assembly, each node of it one stage.
       </p>
 
-      <div style={{ ...grid, gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}>
-        <div className="field" style={{ marginTop: 0 }}>
-          <label>The world is in</label>
-          <select
-            className="input"
-            style={small}
-            value={draft.unit}
-            onChange={(e) => setDraft({ ...draft, unit: Number(e.target.value) })}
-          >
-            {units.map(([u, name]) => (
-              <option key={u} value={u}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </div>
-        {(['forward', 'up'] as const).map((key) => (
-          <div key={key} className="field" style={{ marginTop: 0 }}>
-            <label>{key === 'forward' ? 'The product faces' : 'Up is'}</label>
-            <select
-              className="input"
-              style={small}
-              value={draft[key]}
-              onChange={(e) => setDraft({ ...draft, [key]: e.target.value as AxisDir })}
-            >
-              {AXES.filter((a) => a[1] !== draft[key === 'forward' ? 'up' : 'forward'][1]).map(
-                (a) => (
-                  <option key={a} value={a}>
-                    {a}
-                  </option>
-                ),
-              )}
-            </select>
-          </div>
-        ))}
+      <div className="field" style={{ marginTop: 0, maxWidth: 220 }}>
+        <label>The world is in</label>
+        <select
+          className="input"
+          style={small}
+          value={draft.unit}
+          onChange={(e) => setDraft({ ...draft, unit: Number(e.target.value) })}
+        >
+          {units.map(([u, name]) => (
+            <option key={u} value={u}>
+              {name}
+            </option>
+          ))}
+        </select>
       </div>
       <p className="text-muted" style={{ fontSize: 11, margin: 'var(--space-2) 0 0' }}>
-        Which way it faces only names pieces used more than once (front / rear, left / right).
+        Pieces made from the same file are numbered in the order they go in (roda_1, roda_2, …).
       </p>
 
       {hierarchy.assemblies.map((asm) => (

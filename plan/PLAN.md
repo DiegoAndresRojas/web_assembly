@@ -206,11 +206,10 @@ Comprobación manual:
   - De cada pieza se escriben su archivo, `scale_to_meters` (escala del nodo × unidad del mundo) y su color.
 - **Lo que el tablero no dice** lo pide el diálogo, y queda guardado en `project.hierarchy` (esquema 22):
   - la unidad del mundo, que se propone a partir de la escala común de las piezas;
-  - hacia dónde mira el producto y qué es arriba;
   - el nombre de cada ensamblaje;
   - el nombre de cada pieza dentro de su ensamblaje.
 - **Nombres:**
-  - Las piezas repetidas se distinguen por su posición: `roda_FL/FR/RL/RR` y `porta_cabine_L/R`.
+  - Las piezas repetidas se numeran en el orden en que entran al ensamblaje: `roda_1`, `roda_2`, `roda_3`… Se ordenan por etapa y, dentro de la etapa, por el orden de conexión en el tablero. Así el esquema sirve igual para un producto con 4 ruedas que con 10, sin depender de su geometría. Una pieza que se usa una sola vez conserva el nombre de su archivo.
   - Las etapas toman el nombre de su nodo; si se renombran en el diálogo, se renombra también el nodo del tablero. Si un nombre se repite, se le añade un número.
 - **Lo que no se puede exportar** se avisa en el diálogo y bloquea el botón:
   - piezas desbloqueadas o entradas ocultas;
@@ -218,13 +217,12 @@ Comprobación manual:
   - nombres repetidos o con caracteres no válidos.
 - **Verificado con el proyecto real del camión** (`Project-2.meshstudio`):
   - La salida coincide con la que producía la traducción del Lab 15: mismas piezas, escalas, colores y secuencias, y T idénticas (diferencia máxima de 2·10⁻¹⁶).
-  - Los nombres de pieza propuestos coinciden con el mapeo hecho a mano.
   - El Lab 15 carga y valida el ZIP sin pasos intermedios.
 
 Comprobación manual:
 
 - Abrir el diálogo en un proyecto con cadenas y sub-ensamblajes y revisar los nombres propuestos.
-- Cambiar la unidad o los ejes y ver cómo cambian los sufijos de las piezas repetidas.
+- Comprobar que las piezas repetidas salen numeradas en el orden de montaje (`roda_1`, `roda_2`…).
 - Renombrar una etapa desde el diálogo y verla renombrada en el tablero.
 - Provocar un problema (por ejemplo, dos piezas con el mismo nombre) y ver que el botón Exportar queda bloqueado.
 - Exportar, cerrar y volver a abrir el diálogo: los nombres y ajustes se conservan, también tras exportar e importar el `.meshstudio`.

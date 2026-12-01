@@ -2,32 +2,10 @@
 // pipeline: a ZIP holding `assembly.json` and, under `meshes/`, the file
 // of each piece as it was uploaded. Unzipped anywhere, assembly.json finds
 // its meshes next to it.
-import * as THREE from 'three'
-
-import { buildHierarchy, type Hierarchy, type MeshCenters } from '@/lib/hierarchy'
+import { buildHierarchy, type Hierarchy } from '@/lib/hierarchy'
 import { meshBytes } from '@/lib/meshFiles'
 import { buildZip, type ZipEntry } from '@/lib/zip'
-import { buildMesh } from './buildMesh'
-import type { HierarchyExport, MeshRecord, Project } from '@/types/project'
-
-/** Each mesh's bounding-box center in its file's own coordinates (the
- *  loaders recenter what they read; this undoes that). Meshes that cannot
- *  be read are left out: their pieces are named by order, not place. */
-export async function meshCenters(meshes: MeshRecord[]): Promise<MeshCenters> {
-  const out: MeshCenters = {}
-  for (const mesh of meshes) {
-    try {
-      const obj = await buildMesh(mesh)
-      obj.position.set(0, 0, 0)
-      obj.updateMatrixWorld(true)
-      const c = new THREE.Box3().setFromObject(obj).getCenter(new THREE.Vector3())
-      out[mesh.id] = { x: c.x, y: c.y, z: c.z }
-    } catch {
-      // (no file in this browser)
-    }
-  }
-  return out
-}
+import type { HierarchyExport, Project } from '@/types/project'
 
 export function hierarchyFileName(project: Project): string {
   const base = project.name
@@ -47,7 +25,7 @@ export async function packHierarchy(
   project: Project,
   settings: HierarchyExport,
 ): Promise<PackedHierarchy> {
-  const hierarchy = buildHierarchy(project, settings, await meshCenters(project.meshes))
+  const hierarchy = buildHierarchy(project, settings)
   if (hierarchy.problems.length) throw new Error(hierarchy.problems.join(' '))
   const entries: ZipEntry[] = [
     {

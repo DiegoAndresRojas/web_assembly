@@ -32,5 +32,7 @@ The hierarchy comes from the board:
 - Each chain of assemblies, read from its last node, becomes one assembly, and each node in it becomes a stage.
 - A node that takes in two or more assemblies joins them as sub-assemblies.
 
-The dialog asks for the world unit, the facing and up axes, and the names. It
-keeps these answers in the project. The logic lives in `src/lib/hierarchy.ts`.
+- Pieces made from the same file are numbered in the order they go in: `roda_1`, `roda_2`, …
+
+The dialog asks for the world unit and the names. It keeps these answers in
+the project. The logic lives in `src/lib/hierarchy.ts`.
