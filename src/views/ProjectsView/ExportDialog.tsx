@@ -199,8 +199,8 @@ export function ExportDialog({ project, onClose }: { project: Project; onClose: 
               </span>
               <span className="text-muted" style={{ display: 'block', fontSize: 11 }}>
                 roda in black and in blue go out as roda_000000 and roda_0000ff. Off: one roda, its
-                color variable. A piece left in the default color always has a variable color: the
-                model will not use color to recognise it.
+                color variable, so the model will not use color to recognise it. The default color
+                counts as a color like any other.
               </span>
             </span>
           </label>

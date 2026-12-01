@@ -215,17 +215,19 @@ describe('hierarchy', () => {
       })
     })
 
-    it('leaves the color of a piece in the default color variable', () => {
+    it('takes the default color as a color like any other', () => {
       const { parts } = partsOf(paint({ w1: null, w2: null, w3: null, w4: null }))
       expect(parts.roda).toMatchObject({
-        color_variable: true,
+        color_variable: false,
         color: [0.603922, 0.592157, 0.670588],
       })
-      expect(parts.chassis.color_variable).toBe(false)
-      // a default-colored piece beside colored ones of its file is a class of its own
+      // beside black pieces of its file, a class of its own
       const mixed = partsOf(paint({ w1: null })).parts
-      expect(mixed.roda).toMatchObject({ color_variable: true })
+      expect(mixed.roda_9a97ab).toMatchObject({ color_variable: false })
       expect(mixed.roda_000000).toMatchObject({ color_variable: false, color: [0, 0, 0] })
+      // one part per file: its color varies
+      const one = partsOf(paint({ w1: null }), { splitColors: false }).parts
+      expect(one.roda.color_variable).toBe(true)
     })
   })
 

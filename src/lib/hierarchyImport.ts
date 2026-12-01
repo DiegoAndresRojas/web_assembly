@@ -205,7 +205,7 @@ export function projectFromHierarchy(
             x,
             y: rowY + NODE_W / 2 + 40 + MESH_H / 2 + below * PIECE_DY,
             scale: (toMeters > 0 ? toMeters : 1) / unit,
-            // a variable color is the default one on the board
+            // (a variable color comes back as the default one)
             color: part.color_variable === true ? null : toHex(part.color),
           })
           below++

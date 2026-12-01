@@ -6,8 +6,12 @@ import { isHierarchy, projectFromHierarchy, type StoredFiles } from './hierarchy
 import { normalizeProject } from './migrations'
 
 /** The truck exported, with every mesh file "stored". */
-function exported(project = truck()) {
-  const settings = { ...defaultHierarchy(project), assemblies: { truck: 'a3_camion' } }
+function exported(project = truck(), splitColors = true) {
+  const settings = {
+    ...defaultHierarchy(project),
+    assemblies: { truck: 'a3_camion' },
+    splitColors,
+  }
   const h = buildHierarchy(project, settings)
   const files: StoredFiles = {}
   for (const part of h.parts) files[part.path] = { hash: 'h-' + part.name, bytes: 10 }
@@ -17,6 +21,17 @@ function exported(project = truck()) {
 const strip = (doc: Record<string, unknown>) => ({ ...doc, project: undefined })
 
 describe('hierarchy import', () => {
+  it('brings a variable color back as the default one', () => {
+    const project = truck()
+    project.board.nodes.find((n) => n.id === 'w3')!.color = '#0000ff'
+    const { doc, files } = exported(project, false)
+    expect((doc.parts as Record<string, any>).roda.color_variable).toBe(true)
+    const imported = normalizeProject(projectFromHierarchy(doc, files, 'file').project)!
+    const wheel = imported.meshes.find((m) => m.name === 'roda.stl')!
+    const wheels = imported.board.nodes.filter((n) => n.meshId === wheel.id)
+    expect(wheels.every((n) => n.color === null)).toBe(true)
+  })
+
   it('brings back classes by color and variable colors', () => {
     const project = truck()
     const color = (id: string, c: string | null) =>
@@ -30,7 +45,7 @@ describe('hierarchy import', () => {
     const wheels = imported.board.nodes.filter(
       (n) => n.meshId === imported.meshes.find((m) => m.name === 'roda.stl')!.id,
     )
-    expect(wheels.map((n) => n.color).sort()).toEqual(['#000000', '#000000', '#0000ff', null])
+    expect(wheels.map((n) => n.color).sort()).toEqual(['#000000', '#000000', '#0000ff', '#9a97ab'])
     const again = buildHierarchy(imported, imported.hierarchy!)
     expect((again.document as Record<string, unknown>).parts).toEqual(doc.parts)
   })

@@ -14,10 +14,10 @@
 // made from the same file are numbered in the order they go in (roda_1,
 // roda_2, …), so a product with more of them names them all alike.
 //
-// Color: a piece given a color keeps it, and pieces of one file in
-// different colors can be different parts (roda_ff0000, roda_0000ff). A
-// piece left in the default color has a variable color: it goes out in the
-// default one, marked `color_variable`, so the model does not learn it.
+// Color: every piece keeps its color, the default one too. Pieces of one
+// file in different colors can be different parts (roda_000000,
+// roda_0000ff); or one part, whose color is then variable (marked
+// `color_variable`, so the model does not learn it).
 import * as THREE from 'three'
 
 import { DEFAULT_MESH_COLOR } from './constants'
@@ -218,7 +218,7 @@ export interface HierarchyPart {
   path: string
   /** Its color, `#rrggbb`; the default one when it is variable. */
   color: string
-  /** Its pieces have no color of their own, or more than one: the model
+  /** Its pieces come in more than one color (splitColors off): the model
    *  may not take color as a feature of it. */
   variable: boolean
 }
@@ -270,10 +270,10 @@ export function buildHierarchy(project: Project, settings: HierarchyExport): Hie
     if (chain) chains.set(id, chain)
   }
 
-  // the pieces: a part per file, or per file and color (splitColors). A
-  // piece in the default color has no color of its own: its part's color
-  // is variable, and the model may not take it as a feature
-  const uses = new Map<string, Array<{ input: string; color: string | null; scale: number }>>()
+  // the pieces: a part per file, or per file and color (splitColors). The
+  // default color is a color like any other; a part's color is variable
+  // only when it holds pieces of different colors
+  const uses = new Map<string, Array<{ input: string; color: string; scale: number }>>()
   for (const chain of chains.values()) {
     for (const step of chain) {
       for (const input of step.added) {
@@ -284,7 +284,7 @@ export function buildHierarchy(project: Project, settings: HierarchyExport): Hie
           problems.push(`A piece in ${describe(project, step.nodeId)} has no file.`)
           continue
         }
-        const color = node.color ? node.color.toLowerCase() : null
+        const color = (node.color || DEFAULT_MESH_COLOR).toLowerCase()
         uses.set(mesh.id, [
           ...(uses.get(mesh.id) ?? []),
           { input, color, scale: node.scale * settings.unit },
@@ -298,13 +298,12 @@ export function buildHierarchy(project: Project, settings: HierarchyExport): Hie
     const mesh = project.meshes.find((m) => m.id === meshId)!
     const base = partNameOf(mesh.name)
     const path = `meshes/${base}.${mesh.ext.toLowerCase()}`
-    const fixed = new Set(used.map((u) => u.color).filter(Boolean))
-    const anyDefault = used.some((u) => !u.color)
-    const classOf = (color: string | null) => (settings.splitColors ? (color ?? 'variable') : 'all')
+    const colors = new Set(used.map((u) => u.color))
+    const classOf = (color: string) => (settings.splitColors ? color : 'all')
     const classes = [...new Set(used.map((u) => classOf(u.color)))]
     for (const cls of classes) {
       const mine = used.filter((u) => classOf(u.color) === cls)
-      const variable = cls === 'variable' || (cls === 'all' && (anyDefault || fixed.size > 1))
+      const variable = cls === 'all' && colors.size > 1
       const color = variable ? null : mine[0].color
       const name = classes.length > 1 && color ? `${base}_${color.slice(1)}` : base
       const known = parts.get(name)
