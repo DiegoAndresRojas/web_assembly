@@ -395,6 +395,9 @@ export function buildHierarchy(project: Project, settings: HierarchyExport): Hie
     units: 'meters',
     generated_by: 'Mesh Studio',
     project: project.name,
+    // (not read by the pipeline: how many meters a world unit was, so the
+    // file can be brought back to the board at the scale it was made in)
+    world_unit_m: settings.unit,
     parts: docParts,
     assemblies: docAssemblies,
   })

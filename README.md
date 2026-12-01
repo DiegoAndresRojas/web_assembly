@@ -19,13 +19,15 @@ working agreements.
 Tests live next to the code they cover (`*.test.ts`) and run with
 `npm test`.
 
-## Export for training
+## Export and import
 
-Each project card has an **Export for training** button (the tree icon). It
-downloads `<project>.hierarchy.zip`, which holds:
+**Export** (on each project card) asks for a format:
 
-- `assembly.json`: the assembly hierarchy the training pipeline reads (format 1, in meters).
-- `meshes/`: the file of each piece.
+- **Project (.meshstudio):** everything in the project, to keep, share or import again as it is.
+- **For training:** downloads `<project>.hierarchy.zip`, which holds:
+
+  - `assembly.json`: the assembly hierarchy the training pipeline reads (format 1, in meters).
+  - `meshes/`: the file of each piece.
 
 The hierarchy comes from the board:
 
@@ -35,4 +37,13 @@ The hierarchy comes from the board:
 - Pieces made from the same file are numbered in the order they go in: `roda_1`, `roda_2`, …
 
 The dialog asks for the world unit and the names. It keeps these answers in
-the project. The logic lives in `src/lib/hierarchy.ts`.
+the project.
+
+**Import** takes either format and tells them apart by their contents. A
+hierarchy is laid out as a board (`src/lib/hierarchyImport.ts`):
+
+- one chain of nodes per assembly;
+- each piece posed where the hierarchy puts it.
+
+It has no animations or keypoint links, but exported again it gives the same
+hierarchy. The logic lives in `src/lib/hierarchy.ts`.

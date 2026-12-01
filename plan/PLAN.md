@@ -198,7 +198,15 @@ Comprobación manual:
 
 **Por qué:** el pipeline de entrenamiento del laboratorio (Lab 15, generador de datos sintéticos) lee el producto como una jerarquía de ensamblaje (`assembly.json`, formato 1). Hasta ahora un script intermedio traducía el `.meshstudio` con un archivo de mapeo escrito a mano (unidad, ejes, nombres). Ahora Mesh Studio exporta directamente lo que el pipeline lee.
 
-- **Qué exporta:** un ZIP `<proyecto>.hierarchy.zip` con `assembly.json` y `meshes/<pieza>.<ext>` (los archivos tal como se subieron). Se exporta desde el botón con forma de árbol de cada tarjeta de proyecto.
+- **Qué exporta:** un ZIP `<proyecto>.hierarchy.zip` con `assembly.json` y `meshes/<pieza>.<ext>` (los archivos tal como se subieron).
+- **Un solo Export, dos formatos:** el botón Export de cada tarjeta abre un diálogo donde se elige el formato:
+  - *Project (.meshstudio):* todo el proyecto, para guardarlo o compartirlo;
+  - *For training:* la jerarquía para el pipeline.
+- **Un solo Import, dos formatos:** Import (o soltar el archivo en la página) reconoce si recibe un `.meshstudio` o un ZIP con `assembly.json` (`lib/hierarchyImport.ts`).
+  - De una jerarquía rehace el tablero: una cadena de nodos por ensamblaje y las piezas con su pose, color y escala. Los sub-ensamblajes quedan conectados a su padre.
+  - Guarda los nombres, así que al volver a exportarlo sale la misma jerarquía.
+  - Lo que la jerarquía no guarda no se inventa: enlaces de keypoints, animaciones y la disposición original del tablero. Se avisa al importar.
+  - `assembly.json` lleva `world_unit_m` (el pipeline lo ignora) para recuperar la unidad del mundo. Si falta, se usan metros.
 - **Cómo se lee el tablero** (`lib/hierarchy.ts`, lógica pura con tests):
   - Cada cadena de ensamblajes (Assembly 1 → Assembly 2 → …), leída desde su último nodo, es un ensamblaje, y cada nodo de la cadena es una etapa.
   - Un nodo que recibe dos o más ensamblajes los une: cada uno es un sub-ensamblaje, hijo del conjunto.
@@ -226,6 +234,7 @@ Comprobación manual:
 - Renombrar una etapa desde el diálogo y verla renombrada en el tablero.
 - Provocar un problema (por ejemplo, dos piezas con el mismo nombre) y ver que el botón Exportar queda bloqueado.
 - Exportar, cerrar y volver a abrir el diálogo: los nombres y ajustes se conservan, también tras exportar e importar el `.meshstudio`.
+- Importar un `.hierarchy.zip`: revisar el tablero, abrir las etapas y volver a exportarlo para comparar los `assembly.json`.
 
 ### Pendiente de estas ramas
 

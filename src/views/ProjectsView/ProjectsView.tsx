@@ -4,7 +4,7 @@ import { Button } from '@/components/Button'
 import { PROJECT_FILE_EXT } from '@/lib/projectFile'
 import { useStore } from '@/store'
 import { DeleteProjectDialog } from './DeleteProjectDialog'
-import { HierarchyDialog } from './HierarchyDialog'
+import { ExportDialog } from './ExportDialog'
 import { ProjectCard } from './ProjectCard'
 
 /** `?viewer` in the address: the app only to follow assemblies — opened
@@ -24,7 +24,6 @@ export function ProjectsView() {
   const renameProject = useStore((s) => s.renameProject)
   const duplicateProject = useStore((s) => s.duplicateProject)
   const askDeleteProject = useStore((s) => s.askDeleteProject)
-  const exportProject = useStore((s) => s.exportProject)
   const importProject = useStore((s) => s.importProject)
   const openViewer = useStore((s) => s.openViewer)
   const working = useStore((s) => s.working)
@@ -140,8 +139,7 @@ export function ProjectsView() {
                 onView={() => openViewer(p.id, 'projects')}
                 onOpen={() => openProject(p.id)}
                 onRename={(name) => renameProject(p.id, name)}
-                onExport={() => void exportProject(p.id)}
-                onExportHierarchy={() => setExporting(p.id)}
+                onExport={() => setExporting(p.id)}
                 onDuplicate={() => duplicateProject(p.id)}
                 onDelete={() => askDeleteProject(p.id, p.name)}
               />
@@ -193,9 +191,13 @@ export function ProjectsView() {
         )}
       </div>
 
-      {dropping && <div className="drop-veil">Drop a project file to import it</div>}
+      {dropping && (
+        <div className="drop-veil">
+          Drop a project file (.meshstudio) or a hierarchy (.zip) to import it
+        </div>
+      )}
       <DeleteProjectDialog />
-      {exported && <HierarchyDialog project={exported} onClose={() => setExporting(null)} />}
+      {exported && <ExportDialog project={exported} onClose={() => setExporting(null)} />}
     </div>
   )
 }

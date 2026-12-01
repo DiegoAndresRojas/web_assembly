@@ -220,7 +220,7 @@ export function createProjectsSlice(set: Set, get: Get): ProjectsActions {
         state.working = 'Importing project…'
       })
       try {
-        const { project, missing } = await unpackProject(file)
+        const { project, missing, notes } = await unpackProject(file)
         const names = new Set(get().projects.map((p) => p.name))
         if (names.has(project.name)) {
           let n = 2
@@ -234,7 +234,12 @@ export function createProjectsSlice(set: Set, get: Get): ProjectsActions {
         })
         if (missing.length) {
           get().notify(`${project.name} came without the files of: ${missing.join(', ')}.`)
-        } else get().notify(`${project.name} imported.`, 'info')
+        } else {
+          get().notify(
+            `${project.name} imported${notes.length ? ' — ' + notes.join('; ') : ''}.`,
+            'info',
+          )
+        }
         if (!(await filesAreKept())) {
           get().notify(
             'This browser is not keeping files (private browsing?): the meshes will be gone when the page is reloaded.',

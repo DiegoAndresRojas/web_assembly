@@ -101,16 +101,6 @@ export function DownloadIcon(props: IconProps) {
   )
 }
 
-/** A tree: the project as an assembly hierarchy, for training. */
-export function HierarchyIcon(props: IconProps) {
-  return (
-    <Icon
-      {...props}
-      path="M160,112h48a16,16,0,0,0,16-16V48a16,16,0,0,0-16-16H160a16,16,0,0,0-16,16V64H128a24,24,0,0,0-24,24v32H72V112A16,16,0,0,0,56,96H24A16,16,0,0,0,8,112v32a16,16,0,0,0,16,16H56a16,16,0,0,0,16-16v-8h32v32a24,24,0,0,0,24,24h16v16a16,16,0,0,0,16,16h48a16,16,0,0,0,16-16V160a16,16,0,0,0-16-16H160a16,16,0,0,0-16,16v16H128a8,8,0,0,1-8-8V88a8,8,0,0,1,8-8h16V96A16,16,0,0,0,160,112ZM56,144H24V112H56v32Zm104,16h48v48H160Zm0-112h48V96H160Z"
-    />
-  )
-}
-
 /** An arrow coming into a tray: bring something in from elsewhere. */
 export function ImportIcon(props: IconProps) {
   return (
