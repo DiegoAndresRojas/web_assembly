@@ -194,6 +194,55 @@ Comprobación manual:
 - Escribir un texto desde el tablero y desde dentro de la animación; verlo en el visor.
 - Seleccionar varios nodos con el rectángulo y con Shift, moverlos, borrarlos y deshacer.
 
+### Exportar para entrenamiento (rama `feat/hierarchy-export`) — pendiente de comprobar a mano
+
+**Por qué:** el pipeline de entrenamiento del laboratorio (Lab 15, generador de datos sintéticos) lee el producto como una jerarquía de ensamblaje (`assembly.json`, formato 1). Hasta ahora un script intermedio traducía el `.meshstudio` con un archivo de mapeo escrito a mano (unidad, ejes, nombres). Ahora Mesh Studio exporta directamente lo que el pipeline lee.
+
+- **Qué exporta:** un ZIP `<proyecto>.hierarchy.zip` con `assembly.json` y `meshes/<pieza>.<ext>` (los archivos tal como se subieron).
+- **Un solo Export, dos formatos:** el botón Export de cada tarjeta abre un diálogo donde se elige el formato:
+  - *Project (.meshstudio):* todo el proyecto, para guardarlo o compartirlo;
+  - *For training:* la jerarquía para el pipeline.
+- **Un solo Import, dos formatos:** Import (o soltar el archivo en la página) reconoce si recibe un `.meshstudio` o un ZIP con `assembly.json` (`lib/hierarchyImport.ts`).
+  - De una jerarquía rehace el tablero: una cadena de nodos por ensamblaje y las piezas con su pose, color y escala. Los sub-ensamblajes quedan conectados a su padre.
+  - Guarda los nombres, así que al volver a exportarlo sale la misma jerarquía.
+  - Lo que la jerarquía no guarda no se inventa: enlaces de keypoints, animaciones y la disposición original del tablero. Se avisa al importar.
+  - `assembly.json` lleva `world_unit_m` (el pipeline lo ignora) para recuperar la unidad del mundo. Si falta, se usan metros.
+- **Cómo se lee el tablero** (`lib/hierarchy.ts`, lógica pura con tests):
+  - Cada cadena de ensamblajes (Assembly 1 → Assembly 2 → …), leída desde su último nodo, es un ensamblaje, y cada nodo de la cadena es una etapa.
+  - Un nodo que recibe dos o más ensamblajes los une: cada uno es un sub-ensamblaje, hijo del conjunto.
+  - Por cada hijo se escribe T (hijo → padre, en metros), con las poses de las etapas siguientes ya compuestas, y se escribe la secuencia.
+  - De cada pieza se escriben su archivo, `scale_to_meters` (escala del nodo × unidad del mundo) y su color.
+- **Color como clase o como variable:**
+  - Cada pieza conserva su color como fijo, también el color por defecto (`#9a97ab`), que cuenta como un color más.
+  - Opción del diálogo, activa por defecto: un mismo archivo en colores distintos da una clase por color (`roda_000000`, `roda_0000ff`), que comparten el archivo.
+  - Desactivada: una sola clase por archivo. Si sus piezas tienen colores distintos, la clase sale con color variable (`color_variable: true`), para que el modelo no use el color como característica (puede cambiar a cualquier color en el futuro).
+  - El diálogo muestra cada clase con su color, fijo o variable. Al importar, una clase variable vuelve al color por defecto.
+  - Pendiente en el Lab 15: leer `color_variable` (hoy lo ignora) y variar el color de esas piezas al generar datos sintéticos.
+- **Lo que el tablero no dice** lo pide el diálogo, y queda guardado en `project.hierarchy` (esquema 22):
+  - la unidad del mundo, que se propone a partir de la escala común de las piezas;
+  - el nombre de cada ensamblaje;
+  - el nombre de cada pieza dentro de su ensamblaje.
+- **Nombres:**
+  - Las piezas repetidas se numeran en el orden en que entran al ensamblaje: `roda_1`, `roda_2`, `roda_3`… Se ordenan por etapa y, dentro de la etapa, por el orden de conexión en el tablero. Así el esquema sirve igual para un producto con 4 ruedas que con 10, sin depender de su geometría. Una pieza que se usa una sola vez en todo el producto conserva el nombre de su archivo.
+  - La numeración es única en todo el producto, porque un producto tiene un número fijo de piezas: se recorren los sub-ensamblajes antes que el ensamblaje que los recibe (camión real: `roda_1`…`roda_4` en la caçamba, `roda_5`…`roda_8` en la cabina). Dos piezas con el mismo nombre en ensamblajes distintos impiden exportar.
+  - Las etapas toman el nombre de su nodo; si se renombran en el diálogo, se renombra también el nodo del tablero. Si un nombre se repite, se le añade un número.
+- **Lo que no se puede exportar** se avisa en el diálogo y bloquea el botón:
+  - piezas desbloqueadas o entradas ocultas;
+  - una etapa que no añade piezas;
+  - nombres repetidos o con caracteres no válidos.
+- **Verificado con el proyecto real del camión** (`Project-2.meshstudio`):
+  - La salida coincide con la que producía la traducción del Lab 15: mismas piezas, escalas, colores y secuencias, y T idénticas (diferencia máxima de 2·10⁻¹⁶).
+  - El Lab 15 carga y valida el ZIP sin pasos intermedios.
+
+Comprobación manual:
+
+- Abrir el diálogo en un proyecto con cadenas y sub-ensamblajes y revisar los nombres propuestos.
+- Comprobar que las piezas repetidas salen numeradas en el orden de montaje y sin repetirse entre sub-ensamblajes (`roda_1`, `roda_2`…).
+- Renombrar una etapa desde el diálogo y verla renombrada en el tablero.
+- Provocar un problema (por ejemplo, dos piezas con el mismo nombre) y ver que el botón Exportar queda bloqueado.
+- Exportar, cerrar y volver a abrir el diálogo: los nombres y ajustes se conservan, también tras exportar e importar el `.meshstudio`.
+- Importar un `.hierarchy.zip`: revisar el tablero, abrir las etapas y volver a exportarlo para comparar los `assembly.json`.
+
 ### Pendiente de estas ramas
 
 - Fusionar `feat/projects-and-board-ux`, `feat/presentation-frame` y `feat/stage-text-and-board-selection` en `main` cuando estén comprobadas (cada una contiene a la anterior).

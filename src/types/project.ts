@@ -244,6 +244,28 @@ export interface Board {
   frames: BoardFrame[]
 }
 
+/** How the project is handed to the training pipeline as an assembly
+ *  hierarchy (lib/hierarchy.ts): what the author chose in its export
+ *  dialog, kept so the next export comes out the same. */
+export interface HierarchyExport {
+  /** Meters per world unit (0.01: the world is in centimeters). */
+  unit: number
+  /** Name of each assembly that stands as a whole (the product, and each
+   *  sub-assembly joined into it), by the board node that ends its chain.
+   *  Not set: from the node's own name. */
+  assemblies: Record<string, string>
+  /** Name of each piece inside its assembly (`roda_1`), by
+   *  `<chain-end node id>/<piece node id>`. Not set: its file's name,
+   *  numbered across the whole product, in the order they go in, when the
+   *  file is used more than once. */
+  children: Record<string, string>
+  /** Pieces of one file in different colors are different classes (a
+   *  part each; the default color counts as one). Off: one part per
+   *  file, its color variable when its pieces differ: the model may not
+   *  take color as a feature of it. */
+  splitColors: boolean
+}
+
 export interface Project {
   id: string
   name: string
@@ -254,6 +276,8 @@ export interface Project {
   meshes: MeshRecord[]
   board: Board
   stages: Record<string, Stage>
+  /** Null until the project is first exported as a hierarchy. */
+  hierarchy: HierarchyExport | null
 }
 
 /** A stage input: a mesh node (`mesh` set) or an upstream assembly node

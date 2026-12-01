@@ -108,7 +108,7 @@ export function ProjectCard({
           <>
             <IconButton
               size="md"
-              title="Export — save the project as one file, meshes included"
+              title="Export — as a project file, or for training (assembly.json)"
               aria-label="Export project"
               onClick={onExport}
             >

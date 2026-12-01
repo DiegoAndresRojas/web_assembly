@@ -169,11 +169,23 @@ export function FrameIcon(props: IconProps) {
 
 /** Next in a sequence (the mirror of SkipBackIcon). */
 export function SkipNextIcon(props: IconProps) {
-  return <Icon {...props} viewBox="0 0 24 24" path="M16 4h3v16h-3zM5 5.1v13.8a1 1 0 0 0 1.55.83l8.55-6.9a1 1 0 0 0 0-1.66l-8.55-6.9A1 1 0 0 0 5 5.1Z" />
+  return (
+    <Icon
+      {...props}
+      viewBox="0 0 24 24"
+      path="M16 4h3v16h-3zM5 5.1v13.8a1 1 0 0 0 1.55.83l8.55-6.9a1 1 0 0 0 0-1.66l-8.55-6.9A1 1 0 0 0 5 5.1Z"
+    />
+  )
 }
 
 export function PlayIcon(props: IconProps) {
-  return <Icon {...props} viewBox="0 0 24 24" path="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5Z" />
+  return (
+    <Icon
+      {...props}
+      viewBox="0 0 24 24"
+      path="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5Z"
+    />
+  )
 }
 
 export function PauseIcon(props: IconProps) {
@@ -181,7 +193,13 @@ export function PauseIcon(props: IconProps) {
 }
 
 export function SkipBackIcon(props: IconProps) {
-  return <Icon {...props} viewBox="0 0 24 24" path="M5 4h3v16H5zM19 5.1v13.8a1 1 0 0 1-1.55.83L8.9 12.83a1 1 0 0 1 0-1.66l8.55-6.9A1 1 0 0 1 19 5.1Z" />
+  return (
+    <Icon
+      {...props}
+      viewBox="0 0 24 24"
+      path="M5 4h3v16H5zM19 5.1v13.8a1 1 0 0 1-1.55.83L8.9 12.83a1 1 0 0 1 0-1.66l8.55-6.9A1 1 0 0 1 19 5.1Z"
+    />
+  )
 }
 
 export function RepeatIcon(props: IconProps) {
@@ -196,11 +214,7 @@ export function RepeatIcon(props: IconProps) {
 
 export function MagnetIcon(props: IconProps) {
   return (
-    <Icon
-      {...props}
-      viewBox="0 0 24 24"
-      path="M5 3h4v8a3 3 0 0 0 6 0V3h4v8a7 7 0 0 1-14 0V3Z"
-    />
+    <Icon {...props} viewBox="0 0 24 24" path="M5 3h4v8a3 3 0 0 0 6 0V3h4v8a7 7 0 0 1-14 0V3Z" />
   )
 }
 

@@ -4,6 +4,7 @@ import { Button } from '@/components/Button'
 import { PROJECT_FILE_EXT } from '@/lib/projectFile'
 import { useStore } from '@/store'
 import { DeleteProjectDialog } from './DeleteProjectDialog'
+import { ExportDialog } from './ExportDialog'
 import { ProjectCard } from './ProjectCard'
 
 /** `?viewer` in the address: the app only to follow assemblies — opened
@@ -23,13 +24,14 @@ export function ProjectsView() {
   const renameProject = useStore((s) => s.renameProject)
   const duplicateProject = useStore((s) => s.duplicateProject)
   const askDeleteProject = useStore((s) => s.askDeleteProject)
-  const exportProject = useStore((s) => s.exportProject)
   const importProject = useStore((s) => s.importProject)
   const openViewer = useStore((s) => s.openViewer)
   const working = useStore((s) => s.working)
   const fileInput = useRef<HTMLInputElement>(null)
   const [query, setQuery] = useState('')
   const [dropping, setDropping] = useState(false)
+  const [exporting, setExporting] = useState<string | null>(null)
+  const exported = projects.find((p) => p.id === exporting)
 
   const handleNew = () => {
     const project = createProject()
@@ -137,7 +139,7 @@ export function ProjectsView() {
                 onView={() => openViewer(p.id, 'projects')}
                 onOpen={() => openProject(p.id)}
                 onRename={(name) => renameProject(p.id, name)}
-                onExport={() => void exportProject(p.id)}
+                onExport={() => setExporting(p.id)}
                 onDuplicate={() => duplicateProject(p.id)}
                 onDelete={() => askDeleteProject(p.id, p.name)}
               />
@@ -189,8 +191,13 @@ export function ProjectsView() {
         )}
       </div>
 
-      {dropping && <div className="drop-veil">Drop a project file to import it</div>}
+      {dropping && (
+        <div className="drop-veil">
+          Drop a project file (.meshstudio) or a hierarchy (.zip) to import it
+        </div>
+      )}
       <DeleteProjectDialog />
+      {exported && <ExportDialog project={exported} onClose={() => setExporting(null)} />}
     </div>
   )
 }

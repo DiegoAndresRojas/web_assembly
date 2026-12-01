@@ -3,6 +3,7 @@ import { extOf, filesAreKept, MESH_EXTS, putFile } from '@/lib/meshFiles'
 import { isTiny, recommendedFactor } from '@/lib/meshScale'
 import { reconcileProject } from '@/lib/stageInputs'
 import { packProject, projectFileName, unpackProject } from '@/lib/projectFile'
+import { hierarchyFileName, packHierarchy } from '@/lib/hierarchyFile'
 import { normalizeMesh, normalizeProject } from '@/lib/migrations'
 import { recordBoardEdit } from './boardHistorySlice'
 import { findProject } from './helpers'
@@ -178,13 +179,48 @@ export function createProjectsSlice(set: Set, get: Get): ProjectsActions {
       }
     },
 
+    renameProjectNode(pid, nodeId, label) {
+      set((state) => {
+        const node = findProject(state, pid)?.board.nodes.find((n) => n.id === nodeId)
+        if (node && node.kind !== 'mesh' && label.trim()) node.label = label.trim()
+      })
+    },
+
+    setHierarchySettings(pid, settings) {
+      set((state) => {
+        const p = findProject(state, pid)
+        if (p) p.hierarchy = settings
+      })
+    },
+
+    async exportHierarchy(pid) {
+      const project = get().projects.find((p) => p.id === pid)
+      if (!project?.hierarchy || get().working) return false
+      set((state) => {
+        state.working = `Exporting ${project.name} for training…`
+      })
+      try {
+        const { blob } = await packHierarchy(project, project.hierarchy)
+        triggerDownload(blob, hierarchyFileName(project))
+        return true
+      } catch (e) {
+        console.error('[mesh-studio] could not export the hierarchy:', e)
+        get().notify(`${project.name} could not be exported for training: ${reason(e)}`)
+        return false
+      } finally {
+        set((state) => {
+          state.working = null
+        })
+      }
+    },
+
     async importProject(file) {
       if (get().working) return
       set((state) => {
         state.working = 'Importing project…'
       })
       try {
-        const { project, missing } = await unpackProject(file)
+        const { project, missing, notes } = await unpackProject(file)
         const names = new Set(get().projects.map((p) => p.name))
         if (names.has(project.name)) {
           let n = 2
@@ -198,7 +234,12 @@ export function createProjectsSlice(set: Set, get: Get): ProjectsActions {
         })
         if (missing.length) {
           get().notify(`${project.name} came without the files of: ${missing.join(', ')}.`)
-        } else get().notify(`${project.name} imported.`, 'info')
+        } else {
+          get().notify(
+            `${project.name} imported${notes.length ? ' — ' + notes.join('; ') : ''}.`,
+            'info',
+          )
+        }
         if (!(await filesAreKept())) {
           get().notify(
             'This browser is not keeping files (private browsing?): the meshes will be gone when the page is reloaded.',
