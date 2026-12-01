@@ -223,7 +223,8 @@ Comprobación manual:
   - el nombre de cada ensamblaje;
   - el nombre de cada pieza dentro de su ensamblaje.
 - **Nombres:**
-  - Las piezas repetidas se numeran en el orden en que entran al ensamblaje: `roda_1`, `roda_2`, `roda_3`… Se ordenan por etapa y, dentro de la etapa, por el orden de conexión en el tablero. Así el esquema sirve igual para un producto con 4 ruedas que con 10, sin depender de su geometría. Una pieza que se usa una sola vez conserva el nombre de su archivo.
+  - Las piezas repetidas se numeran en el orden en que entran al ensamblaje: `roda_1`, `roda_2`, `roda_3`… Se ordenan por etapa y, dentro de la etapa, por el orden de conexión en el tablero. Así el esquema sirve igual para un producto con 4 ruedas que con 10, sin depender de su geometría. Una pieza que se usa una sola vez en todo el producto conserva el nombre de su archivo.
+  - La numeración es única en todo el producto, porque un producto tiene un número fijo de piezas: se recorren los sub-ensamblajes antes que el ensamblaje que los recibe (camión real: `roda_1`…`roda_4` en la caçamba, `roda_5`…`roda_8` en la cabina). Dos piezas con el mismo nombre en ensamblajes distintos impiden exportar.
   - Las etapas toman el nombre de su nodo; si se renombran en el diálogo, se renombra también el nodo del tablero. Si un nombre se repite, se le añade un número.
 - **Lo que no se puede exportar** se avisa en el diálogo y bloquea el botón:
   - piezas desbloqueadas o entradas ocultas;
@@ -236,7 +237,7 @@ Comprobación manual:
 Comprobación manual:
 
 - Abrir el diálogo en un proyecto con cadenas y sub-ensamblajes y revisar los nombres propuestos.
-- Comprobar que las piezas repetidas salen numeradas en el orden de montaje (`roda_1`, `roda_2`…).
+- Comprobar que las piezas repetidas salen numeradas en el orden de montaje y sin repetirse entre sub-ensamblajes (`roda_1`, `roda_2`…).
 - Renombrar una etapa desde el diálogo y verla renombrada en el tablero.
 - Provocar un problema (por ejemplo, dos piezas con el mismo nombre) y ver que el botón Exportar queda bloqueado.
 - Exportar, cerrar y volver a abrir el diálogo: los nombres y ajustes se conservan, también tras exportar e importar el `.meshstudio`.

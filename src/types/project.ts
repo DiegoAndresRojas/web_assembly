@@ -256,7 +256,8 @@ export interface HierarchyExport {
   assemblies: Record<string, string>
   /** Name of each piece inside its assembly (`roda_1`), by
    *  `<chain-end node id>/<piece node id>`. Not set: its file's name,
-   *  numbered in the order they go in when the file is used more than once. */
+   *  numbered across the whole product, in the order they go in, when the
+   *  file is used more than once. */
   children: Record<string, string>
   /** Pieces of one file in different colors are different classes (a
    *  part each; the default color counts as one). Off: one part per

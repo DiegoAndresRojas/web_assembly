@@ -175,7 +175,8 @@ export function ExportDialog({ project, onClose }: { project: Project; onClose: 
             </select>
           </div>
           <p className="text-muted" style={{ fontSize: 11, margin: 'var(--space-2) 0 0' }}>
-            Pieces made from the same file are numbered in the order they go in (roda_1, roda_2, …).
+            Pieces made from the same file are numbered across the whole product, in the order they
+            go in (roda_1, roda_2, …): no two pieces share a name.
           </p>
 
           <label

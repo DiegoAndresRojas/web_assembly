@@ -11,8 +11,9 @@
 //
 // What the board alone cannot say comes from the author (HierarchyExport):
 // the world's unit, the assemblies' names and the pieces' names. Pieces
-// made from the same file are numbered in the order they go in (roda_1,
-// roda_2, …), so a product with more of them names them all alike.
+// made from the same file are numbered across the whole product, in the
+// order they go in (roda_1, roda_2, …): no two pieces share a name, even in
+// different sub-assemblies.
 //
 // Color: every piece keeps its color, the default one too. Pieces of one
 // file in different colors can be different parts (roda_000000,
@@ -333,20 +334,43 @@ export function buildHierarchy(project: Project, settings: HierarchyExport): Hie
   const stageTaken = new Set<string>()
   const document: Record<string, unknown> = {}
   const docAssemblies: Record<string, unknown> = {}
-  for (const [endId, chain] of chains) {
-    const name = nameOf(endId)
-    const refOf = (input: string) => (whole.has(input) ? nameOf(input) : partOfNode.get(input)!)
-    const added = chain.flatMap((s) => s.added).filter((i) => refOf(i) !== undefined)
-    const byRef = new Map<string, string[]>()
-    for (const input of added) byRef.set(refOf(input), [...(byRef.get(refOf(input)) ?? []), input])
-    // a file used once is its piece's name; one used more often, numbered
-    // in the order its pieces go in
-    const proposedIds: Record<string, string> = {}
-    for (const [ref, inputs] of byRef) {
-      inputs.forEach(
-        (input, n) => (proposedIds[input] = inputs.length > 1 ? `${ref}_${n + 1}` : ref),
-      )
+  // the order they are built in: each sub-assembly before the one it goes
+  // into, and within one, stage by stage
+  const order: string[] = []
+  const visited = new Set<string>()
+  const visit = (id: string) => {
+    if (visited.has(id) || !chains.has(id)) return
+    visited.add(id)
+    for (const step of chains.get(id)!)
+      for (const input of step.added) if (whole.has(input)) visit(input)
+    order.push(id)
+  }
+  for (const id of chains.keys()) visit(id)
+  const refOf = (input: string) => (whole.has(input) ? nameOf(input) : partOfNode.get(input)!)
+  const addedOf = (endId: string) =>
+    chains
+      .get(endId)!
+      .flatMap((s) => s.added)
+      .filter((i) => refOf(i) !== undefined)
+  // a product holds a fixed set of pieces, so a piece's name is unique in
+  // all of it: a file used once is its piece's name; one used more often
+  // is numbered across the whole product, in the order its pieces go in
+  // (a sub-assembly's roda_1, roda_2, then its parent's roda_3, …)
+  const byRef = new Map<string, string[]>()
+  for (const endId of order) {
+    for (const input of addedOf(endId)) {
+      byRef.set(refOf(input), [...(byRef.get(refOf(input)) ?? []), input])
     }
+  }
+  const proposedIds: Record<string, string> = {}
+  for (const [ref, inputs] of byRef) {
+    inputs.forEach((input, n) => (proposedIds[input] = inputs.length > 1 ? `${ref}_${n + 1}` : ref))
+  }
+  const pieceIn = new Map<string, string>()
+  for (const endId of order) {
+    const chain = chains.get(endId)!
+    const name = nameOf(endId)
+    const added = addedOf(endId)
     const children: HierarchyChild[] = added.map((input) => {
       const key = `${endId}/${input}`
       const proposed = proposedIds[input]
@@ -382,6 +406,12 @@ export function buildHierarchy(project: Project, settings: HierarchyExport): Hie
     const ids = children.map((c) => c.id)
     for (const id of new Set(ids.filter((id, i) => ids.indexOf(id) !== i))) {
       problems.push(`${where}: two of its pieces are called ${id}.`)
+    }
+    for (const child of children) {
+      if (whole.has(child.nodeId) || ids.indexOf(child.id) !== ids.lastIndexOf(child.id)) continue
+      const other = pieceIn.get(child.id)
+      if (other) problems.push(`Pieces of ${other} and of ${name} are both called ${child.id}.`)
+      else pieceIn.set(child.id, name)
     }
     assemblies.push({
       nodeId: endId,

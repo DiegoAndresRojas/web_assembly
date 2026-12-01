@@ -34,7 +34,9 @@ The hierarchy comes from the board:
 - Each chain of assemblies, read from its last node, becomes one assembly, and each node in it becomes a stage.
 - A node that takes in two or more assemblies joins them as sub-assemblies.
 
-- Pieces made from the same file are numbered in the order they go in: `roda_1`, `roda_2`, …
+- Pieces made from the same file are numbered across the whole product, in
+  the order they go in: a sub-assembly's `roda_1` … `roda_4`, then the next
+  one's `roda_5` … No two pieces share a name.
 - Every piece keeps its color, the default one too. With **A file in
   different colors is a different class for each color** on (the default),
   `roda` in black and in blue goes out as two parts, `roda_000000` and

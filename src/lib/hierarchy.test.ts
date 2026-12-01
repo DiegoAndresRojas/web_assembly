@@ -55,7 +55,8 @@ describe('hierarchy', () => {
     expect(cab.stage_names).toEqual(['cab_1', 'cab'])
     expect(cab.sequence).toEqual([['chassis', 'roda_1', 'roda_2'], ['roof_top']])
     const truckAsm = doc.assemblies.truck
-    expect(truckAsm.sequence).toEqual([['cab', 'bed_assembly', 'roda_1', 'roda_2']])
+    // numbered across the product: the cab's wheels are roda_1 and roda_2
+    expect(truckAsm.sequence).toEqual([['cab', 'bed_assembly', 'roda_3', 'roda_4']])
     expect(truckAsm.children.map((c) => c.ref)).toEqual(['cab', 'bed_assembly', 'roda', 'roda'])
   })
 
@@ -99,8 +100,10 @@ describe('hierarchy', () => {
       ['chassis', 'roda_1', 'roda_2'],
       ['roof_top', 'roda_3'],
     ])
-    // a file used once in an assembly keeps its plain name
-    expect(doc.assemblies.truck.sequence).toEqual([['cab', 'bed_assembly', 'roda']])
+    // the truck's wheel goes on from the cab's
+    expect(doc.assemblies.truck.sequence).toEqual([['cab', 'bed_assembly', 'roda_4']])
+    // a file used once in the whole product keeps its plain name
+    expect(doc.assemblies.cab.sequence[0][0]).toBe('chassis')
   })
 
   it('uses the names the author gave', () => {
@@ -121,14 +124,18 @@ describe('hierarchy', () => {
     const truckAsm = h.assemblies.find((a) => a.nodeId === 'truck')!
     expect(truckAsm.children.find((c) => c.nodeId === 'w3')).toMatchObject({
       id: 'roda_RR',
-      proposed: 'roda_1',
+      proposed: 'roda_3',
     })
   })
 
   it('says what keeps it from being exported', () => {
     const bad = (s: Partial<HierarchyExport>) => buildHierarchy(truck(), settings(s)).problems
-    expect(bad({ children: { 'truck/w3': 'roda_2' } })).toEqual([
-      'Assembly truck: two of its pieces are called roda_2.',
+    expect(bad({ children: { 'truck/w3': 'roda_4' } })).toEqual([
+      'Assembly truck: two of its pieces are called roda_4.',
+    ])
+    // nor two pieces of the product, in different assemblies
+    expect(bad({ children: { 'truck/w3': 'roda_1' } })).toEqual([
+      'Pieces of cab and of truck are both called roda_1.',
     ])
     expect(bad({ assemblies: { cab2: 'bed_assembly' } })).toEqual([
       'Two assemblies are called bed_assembly.',
